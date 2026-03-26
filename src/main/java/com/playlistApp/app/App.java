@@ -5,7 +5,7 @@ package com.playlistApp.app;
  * https://developers.google.com/explorer-help/code-samples#java
  */
 
-import java.util.List;
+import com.playlistApp.app.Progress;
 
 import java.util.ArrayList;
 import java.io.BufferedReader;
@@ -22,6 +22,7 @@ import com.google.api.client.json.JsonFactory;
 import com.google.api.client.json.jackson2.JacksonFactory;
 
 import com.google.api.services.youtube.YouTube;
+import com.google.api.services.youtube.YouTubeRequest;
 import com.google.api.services.youtube.YouTube.PlaylistItems;
 import com.google.api.services.youtube.YouTube.Youtube;
 import com.google.api.services.youtube.model.SearchListResponse;
@@ -38,7 +39,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Array;
 import java.security.GeneralSecurityException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 
@@ -108,6 +108,30 @@ public class App {
 		System.out.println(response);
 	}
 
+	public static String createPlaylist(YouTube youtubeService, Progress p) throws IOException {
+		PlaylistSnippet snippet = new PlaylistSnippet();
+		snippet.setTitle("Spotify Import");
+		snippet.setDescription("Playlist generated from Spotify songs");
+
+		PlaylistStatus status = new PlaylistStatus();
+		status.setPrivacyStatus("private");
+
+		Playlist playlist = new Playlist();
+		playlist.setSnippet(snippet);
+		playlist.setStatus(status);
+
+		YouTube.Playlists.Insert playlistRequest =
+			youtubeService.playlists()
+			.insert(Arrays.asList("snippet,status"), playlist);
+
+		Playlist playlistResponse = playlistRequest.execute();
+
+		String playlistId = playlistResponse.getId();
+		p.setPlaylistId(playlistId);
+
+		return playlistId;
+	}
+
 	/**
 	 * Call function to create API service object. Define and
 	 * execute API request. Print API response.
@@ -116,46 +140,50 @@ public class App {
 	 */
 	public static void main(String[] args)
 			throws GeneralSecurityException, IOException, GoogleJsonResponseException {
+			Progress p = new Progress();
+
 			YouTube youtubeService = getService();
-			PlaylistSnippet snippet = new PlaylistSnippet();
-			snippet.setTitle("Spotify Import");
-			snippet.setDescription("Playlist generated from Spotify songs");
+			String playlistId;
 
-			PlaylistStatus status = new PlaylistStatus();
-			status.setPrivacyStatus("private");
+			if (p.getPlaylistId().isEmpty()) playlistId = createPlaylist(youtubeService, p);
+			else playlistId = p.getPlaylistId();
 
-			Playlist playlist = new Playlist();
-			playlist.setSnippet(snippet);
-			playlist.setStatus(status);
-
-			YouTube.Playlists.Insert playlistRequest =
-				youtubeService.playlists()
-				.insert(Arrays.asList("snippet,status"), playlist);
-
-			Playlist playlistResponse = playlistRequest.execute();
-
-			String playlistId = playlistResponse.getId();
-			BufferedReader reader = new BufferedReader(new FileReader("src/main/java/com/playlistApp/app/Docs.txt"));
+			BufferedReader reader = new BufferedReader(new FileReader(".essentials/Parsed.txt"));
 			ArrayList<String> s = new ArrayList<String>(); 
 			s.add("snippet");
 			String line;
 			String videoId = "";
+
+			int progress = p.getSongsAdded();
+			int i = 0;
 			while ((line = reader.readLine()) != null) {
 				try {
-					YouTube.Search.List request = youtubeService.search().list(s);
-					request.setType(Arrays.asList("video"));
-					SearchListResponse response = request.setMaxResults(5L)
-						.setQ(line)
-						.execute();
-					for (SearchResult result : response.getItems()) {
-						if (result.getId().getKind().equals("youtube#video")) {
-							videoId = result.getId().getVideoId();
-							break;
-						}
-					}
+					if (i>=progress) {
+						YouTube.Search.List request = youtubeService.search().list(s);
+						request.setType(Arrays.asList("video"));
+						SearchListResponse response = request.setMaxResults(1L)
+							.setQ(line)
+							.execute();
 
-					addVideoToPlaylist(videoId, youtubeService, playlistId);
-					Thread.sleep(1000);
+						for (SearchResult result : response.getItems()) {
+							if (result.getId().getKind().equals("youtube#video")) {
+								videoId = result.getId().getVideoId();
+								break;
+							}
+						}
+
+						addVideoToPlaylist(videoId, youtubeService, playlistId);
+						i++;
+						p.setSongsAdded(i);
+						Thread.sleep(1000);
+					} else i++;
+				} catch (GoogleJsonResponseException e) {
+					String reason = e.getDetails().getErrors().get(0).getReason();
+					if (reason.equals("quotaExceeded") || reason.equals("dailyLimitExceeded") || reason.equals("userRateLimitExceeded")) {
+						System.out.println("API quota exhausted.");
+						p.setSongsAdded(i);
+						break;
+					}
 				} catch (Exception e) {
 					System.out.println("Something went wrong!" + e.getMessage());
 					e.printStackTrace();

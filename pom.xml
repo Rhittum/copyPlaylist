@@ -14,6 +14,7 @@
 <properties>
 	<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	<maven.compiler.release>17</maven.compiler.release>
+	<jackson.version>2.15.3</jackson.version>
 </properties>
 
 <dependencyManagement>
@@ -59,6 +60,27 @@
 		<groupId>com.google.apis</groupId>
 		<artifactId>google-api-services-youtube</artifactId>
 		<version>v3-rev20251217-2.0.0</version>
+	</dependency>
+	<dependency>
+		<groupId>org.json</groupId>
+		<artifactId>json</artifactId>
+		<version>20250107</version>
+		<scope>compile</scope>
+	</dependency>
+	<dependency>
+		<groupId>com.fasterxml.jackson.core</groupId>
+		<artifactId>jackson-databind</artifactId>
+		<version>${jackson.version}</version> <!-- Use latest 2.x or 3.x version -->
+	</dependency>
+	<dependency>
+		<groupId>com.fasterxml.jackson.core</groupId>
+		<artifactId>jackson-core</artifactId>
+		<version>${jackson.version}</version> <!-- Use latest 2.x or 3.x version -->
+	</dependency>
+	<dependency>
+		<groupId>com.fasterxml.jackson.core</groupId>
+		<artifactId>jackson-annotations</artifactId>
+		<version>${jackson.version}</version> <!-- Use latest 2.x or 3.x version -->
 	</dependency>
 </dependencies>
 
